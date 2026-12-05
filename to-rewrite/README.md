@@ -12,16 +12,14 @@ When a file is rewritten (module system: `@use` of `styles/mixin/*` and `styles/
 
 ### Styles of the administration (3.1 global mixins of `_legacy.scss`)
 
-Target once rewritten: `admin-bundle/src/Resources/assets/styles/admin/`.
+Target once rewritten: design-bundle, as its other components (`assets/components/<component>/`, the country
+field in `assets/components/form/fields/`), added to `components/_index.scss`.
 
 - `src/Resources/assets/styles/admin/_index.scss`
 - `src/Resources/assets/styles/admin/_legacy.scss` (variables, mixins, fonts and colors of 3.1)
-- `src/Resources/assets/styles/admin/layout/`: `_body.scss`, `_login.scss`, `_navigation.scss`
-- `src/Resources/assets/styles/admin/components/`: `_avatar.scss`, `_bandeau-top.scss`, `_configuration.scss`,
-  `_dashboard.scss`, `_helper.scss`, `_list.scss`, `_svg.scss`, `_sweetAlert.scss`, `_table.scss`, `_tile.scss`,
-  `_title.scss`
-- `src/Resources/assets/styles/admin/components/symfonyFields/`: `_country.scss`, `_currency.scss`,
-  `_dateTime.scss`, `_money.scss`
+- `src/Resources/assets/styles/admin/components/`: `_bandeau-top.scss`, `_configuration.scss`, `_dashboard.scss`,
+  `_helper.scss`, `_list.scss`, `_table.scss`, `_tile.scss`
+- `src/Resources/assets/styles/admin/components/symfonyFields/`: `_country.scss`
 
 ### Styles of design-bundle components
 
@@ -34,8 +32,6 @@ Target once rewritten: the same path in design-bundle, then added to `components
 - `src/Resources/assets/components/tab/_tab.scss`
 - `src/Resources/assets/components/toast/_toast.scss`
 - `src/Resources/assets/components/toggle/_toggle.scss`
-- `src/Resources/assets/components/guideline/_guideline.scss`
-- `src/Resources/assets/components/guideline/_guideline-components.scss`
 - `src/Resources/assets/components/form/fields/input/_counter.scss` (`@forward "counter"` in `input/_index.scss`)
 - `src/Resources/assets/components/form/fields/textarea/wysiwyg/_wysiwyg.scss`
   (`@forward "wysiwyg/wysiwyg"` in `textarea/_index.scss`)
