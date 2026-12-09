@@ -33,6 +33,7 @@ graphic-items-bundle     bundle
 social-network-bundle    bundle
 email-bundle             bundle
 notify-bundle            bundle
+mcp-bundle               bundle
 # Layer 5 — Website
 website-bundle           bundle
 # Tools
