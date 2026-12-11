@@ -2,6 +2,8 @@
 # Runs the CI checks of a repository locally, before pushing.
 # Same steps as the shared workflow (austral-project/.github bundle-ci.yml), in Docker,
 # on a clean copy of the repository: your vendor/ and your files are not touched.
+# A "project" repository (skeleton) follows its own ci.yml instead: composer create-project from the copy
+# (Symfony Flex and the Austral recipes), then its tests in the created project.
 # Also checks the README of the repository (standard badges and Credits section).
 #
 #   bin/check                       from inside bundles/<repo>: that repository, otherwise all
@@ -195,7 +197,7 @@ for repo in "${REPOS[@]}"; do
 
   work="$CACHE/check/$repo"
   LOG_DIR="$CACHE/check/logs/$repo"
-  rm -rf "$work" "$work-nodev" "$work-matrix" "$LOG_DIR"
+  rm -rf "$work" "$work-nodev" "$work-matrix" "$work-project" "$LOG_DIR"
   mkdir -p "$LOG_DIR"
   copy_repo "$dir" "$work"
   info "  PHP $QPHP (quality), tests on: $PHPS"
@@ -206,6 +208,23 @@ for repo in "${REPOS[@]}"; do
   # 1. composer validate (on the untouched composer.json)
   if ! run_step "$repo" "composer validate --strict" composer_in "$work" validate --strict --no-check-lock; then
     info "  (the CI stops here: the other jobs depend on it)"; continue
+  fi
+
+  # Project (skeleton): a project is created from the copy, as a user would, then its tests are run in it
+  if [ "$(repo_type "$repo")" = "project" ]; then
+    if ! ensure_image "$QPHP"; then
+      fail "Docker image $(php_image "$QPHP") not found (AUSTRAL_PHP_IMAGE_TPL)"; record "$repo" "image PHP $QPHP" ko; continue
+    fi
+    pkg="$(sed -n 's/^[[:space:]]*"name":[[:space:]]*"\([^"]*\)".*/\1/p' "$work/composer.json" | head -n1)"
+    if run_step "$repo" "composer create-project (PHP $QPHP)" \
+      docker_in "$(php_image "$QPHP")" "$CACHE/check" composer create-project "$pkg" "$work-project" 4.x-dev \
+        --no-interaction --repository="{\"type\":\"path\",\"url\":\"$work\",\"options\":{\"symlink\":false}}"; then
+      # tests/ is export-ignored: it is not copied into the created project
+      mkdir -p "$work-project/tests"
+      cp "$work"/tests/*.php "$work-project/tests/" 2>/dev/null || true
+      run_step "$repo" "PHPUnit (created project, PHP $QPHP)" php_in "$QPHP" "$work-project" vendor/bin/phpunit || true
+    fi
+    continue
   fi
 
   # 2. Install with the quality PHP version
