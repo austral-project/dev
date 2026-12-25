@@ -18,6 +18,8 @@ http-bundle              bundle
 elastic-search-bundle    bundle
 cache-bundle             bundle
 log-bundle               bundle
+trash-bundle             bundle
+activity-bundle          bundle
 # Layer 3 — Back office
 form-bundle              bundle
 list-bundle              bundle
