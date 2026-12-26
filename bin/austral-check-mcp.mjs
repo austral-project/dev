@@ -57,7 +57,7 @@ const stripAnsi = (text) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
 const TOOLS = [{
   name: 'austral_check',
-  description: 'Runs the Austral CI checks (bin/check, in Docker, on a copy of the repository, uncommitted changes included) on one repository of bundles/ and returns the output: composer validate, PHP-CS-Fixer (dry run), PHPStan, PHPUnit, composer-require-checker, README. Read-only for the repository. Full logs: dev/.cache/check/logs/<repo>/.',
+  description: 'Runs the Austral CI checks (bin/check, in Docker, on a copy of the repository, uncommitted changes included) on one repository of bundles/ and returns the output: composer validate, PHP-CS-Fixer (dry run), PHPStan, PHPUnit, composer-require-checker, README. Read-only for the repository. Full logs: v4/.cache/check/logs/<repo>/ (next to dev/, AUSTRAL_CHECK_CACHE).',
   inputSchema: {
     type: 'object',
     properties: {

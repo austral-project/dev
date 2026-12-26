@@ -40,7 +40,9 @@ done
 PHP_IMAGE_TPL="${AUSTRAL_PHP_IMAGE_TPL:-australproject/php:%s}"
 COMPOSER_IMAGE="${AUSTRAL_COMPOSER_IMAGE:-composer:2}"
 TOOL_PHP="${AUSTRAL_TOOL_PHP:-8.4}"
-CACHE="$DEV_ROOT/.cache"
+# Clean copies, logs, composer cache and tools: next to dev/ (v4/.cache), out of the folder shared with the tools
+# that read dev/ (an IDE, an AI assistant), which would otherwise walk the vendor/ of every copy
+CACHE="${AUSTRAL_CHECK_CACHE:-$(dirname "$DEV_ROOT")/.cache}"
 COMPOSER_HOME_DIR="$CACHE/composer"
 TOOLS_DIR="$CACHE/tools"
 mkdir -p "$COMPOSER_HOME_DIR" "$TOOLS_DIR" "$CACHE/check"
@@ -60,6 +62,7 @@ fi
 # --- Docker helpers ----------------------------------------------------------
 MOUNTS=(-v "$DEV_ROOT:$DEV_ROOT")
 case "$WORKSPACE/" in "$DEV_ROOT"/*) ;; *) MOUNTS+=(-v "$WORKSPACE:$WORKSPACE") ;; esac
+case "$CACHE/" in "$DEV_ROOT"/*) ;; *) MOUNTS+=(-v "$CACHE:$CACHE") ;; esac
 
 # docker_in <image> <workdir> <entrypoint> [args...]
 docker_in() {
@@ -114,7 +117,7 @@ install_deps() { # <dir> <php version> [extra composer options]
     && composer_in "$dir" update --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*' "$@"
 }
 
-# composer-require-checker, installed once in .cache/tools
+# composer-require-checker, installed once in $CACHE/tools
 ensure_require_checker() {
   local d="$TOOLS_DIR/composer-require-checker"
   [ -f "$d/vendor/bin/composer-require-checker" ] && return 0
@@ -313,7 +316,7 @@ for repo in "${REPOS[@]}"; do
   else fail "$repo: $ko failure(s): $failed"; fi
 done
 if [ "$ERRORS" -gt 0 ]; then
-  info ""; info "Logs: .cache/check/logs/<repository>/"
+  info ""; info "Logs: $CACHE/check/logs/<repository>/"
   exit 1
 fi
 [ "$MATRIX" -eq 1 ] || info "  (PHPUnit on PHP $QPHP only: --matrix for all the CI versions)"
