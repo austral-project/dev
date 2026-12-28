@@ -37,6 +37,7 @@ notify-bundle            bundle
 mcp-bundle               bundle
 # Layer 5 — Website
 website-bundle           bundle
+api-bundle               bundle
 # Tools
 maker-bundle             bundle
 skeleton                 project   # replaces sandbox
