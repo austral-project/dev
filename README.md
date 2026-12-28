@@ -34,7 +34,7 @@ All the scripts that change GitHub are **dry runs by default**; `--execute` appl
 
 ```bash
 cd bundles/tools-bundle
-../../bin/check                # composer validate, install, PHP-CS-Fixer, PHPStan, PHPUnit, composer-require-checker
+../../bin/check                # composer validate, install, PHP-CS-Fixer, PHPStan, PHPUnit, composer-require-checker, composer audit
 ../../bin/check --fix          # applies PHP-CS-Fixer to your files, then runs the other checks
 ../../bin/check --committed    # only what is committed (what will actually be pushed)
 ../../bin/check --matrix       # + PHPUnit on every PHP version of the CI, lowest and highest dependencies

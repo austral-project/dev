@@ -196,6 +196,7 @@ for repo in "${REPOS[@]}"; do
   RUN_CS="$(ci_input "$ci" run-cs-fixer true)"
   RUN_STAN="$(ci_input "$ci" run-phpstan true)"
   RUN_REQ="$(ci_input "$ci" run-require-checker true)"
+  RUN_AUDIT="$(ci_input "$ci" run-audit true)"
   RUN_DEPTRAC="$(ci_input "$ci" run-deptrac false)"
 
   work="$CACHE/check/$repo"
@@ -283,7 +284,14 @@ for repo in "${REPOS[@]}"; do
     skip_step "$repo" "composer-require-checker" "run-require-checker: false"
   fi
 
-  # 8. Full test matrix (optional)
+  # 8. Security advisories of the dependencies, without require-dev, as in the CI
+  if [ "$RUN_AUDIT" = "true" ]; then
+    run_step "$repo" "composer audit" composer_in "$work" audit --no-dev --abandoned=report || true
+  else
+    skip_step "$repo" "composer audit" "run-audit: false"
+  fi
+
+  # 9. Full test matrix (optional)
   if [ "$MATRIX" -eq 1 ]; then
     for ver in $PHPS; do
       for deps in lowest highest; do
