@@ -4,41 +4,42 @@
 #       project | application skeleton (skeleton), versioned like the bundles
 #       tooling | organization or maintainer repository (.github, dev): master branch,
 #                 not versioned, ignored by clone / status / sync-standard / release
-# Order = layers (from bottom to top). Lines starting with # are ignored.
+# Order = categories, those of the profile of the organization and of austral.dev: a repository only requires those above it
+# in the file. Lines starting with # are ignored.
 
-# Layer 0 — Contracts
+# Core
 contracts                library
-# Layer 1 — Core
 tools-bundle             bundle
+# Data
 entity-bundle            bundle
-# Layer 2 — Entity capabilities
-entity-file-bundle       bundle
 entity-translate-bundle  bundle
-http-bundle              bundle
-elastic-search-bundle    bundle
-cache-bundle             bundle
-log-bundle               bundle
-trash-bundle             bundle
-activity-bundle          bundle
-# Layer 3 — Back office
+entity-file-bundle       bundle
+# Interface
 form-bundle              bundle
 list-bundle              bundle
 filter-bundle            bundle
 design-bundle            bundle
+# Services
+http-bundle              bundle
+cache-bundle             bundle
 security-bundle          bundle
-admin-bundle             bundle
-# Layer 4 — Features
-seo-bundle               bundle
-domain-bundle            bundle
-content-block-bundle     bundle
-graphic-items-bundle     bundle
 email-bundle             bundle
+log-bundle               bundle
+trash-bundle             bundle
+activity-bundle          bundle
+domain-bundle            bundle
+seo-bundle               bundle
 notify-bundle            bundle
+elastic-search-bundle    bundle
+# Back office
+admin-bundle             bundle
+graphic-items-bundle     bundle
+content-block-bundle     bundle
 mcp-bundle               bundle
-# Layer 5 — Website
+# Publishing
 website-bundle           bundle
 api-bundle               bundle
-# Tools
+# Development
 maker-bundle             bundle
 skeleton                 project   # replaces sandbox
 # Organization and tooling (master branch, not versioned)
