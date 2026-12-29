@@ -5,13 +5,16 @@
 # A "project" repository (skeleton) follows its own ci.yml instead: composer create-project from the copy
 # (Symfony Flex and the Austral recipes), then its tests in the created project.
 # Also checks the README of the repository (standard badges and Credits section).
+# The path of a project (a folder with a composer.json, outside bundles/) can be given too: its composer.lock is
+# installed, then PHP-CS-Fixer, PHPStan, PHPUnit and composer audit are run.
 #
 #   bin/check                       from inside bundles/<repo>: that repository, otherwise all
 #   bin/check tools-bundle          one or more repositories ("a,b" or "a b")
 #   bin/check tools-bundle --matrix also PHPUnit on every PHP version, lowest and highest deps
+#   bin/check ../demo.austral.dev   a project, by its path (or without argument from inside its folder)
 #
 # Options:
-#   --matrix       PHPUnit on all the CI PHP versions x (lowest, highest) dependencies (slow)
+#   --matrix       PHPUnit on all the CI PHP versions x (lowest, highest) dependencies (slow, not for a project)
 #   --committed    check the last commit only (git HEAD), not the uncommitted changes
 #   --fix          apply PHP-CS-Fixer to your files (in the real repository) instead of the dry run
 #   --verbose      show the output of every step (otherwise only the failing ones)
@@ -21,7 +24,7 @@
 source "$(dirname "$0")/lib.sh"
 require_cmd git docker tar
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
 MATRIX=0; COMMITTED=0; FIX=0; VERBOSE=0; ARGS=()
 while [ "$#" -gt 0 ]; do
@@ -49,12 +52,41 @@ mkdir -p "$COMPOSER_HOME_DIR" "$TOOLS_DIR" "$CACHE/check"
 
 # --- Repositories ------------------------------------------------------------
 REPOS=()
+declare -A PROJECTS=()   # name of the folder => absolute path, for the projects given by their path
+
+add_project() { # <absolute path>
+  local name; name="$(basename "$1")"
+  [ -f "$1/composer.json" ] || die "not a PHP project (no composer.json): $1"
+  [ -z "${PROJECTS[$name]:-}" ] || die "two projects have the same folder name: $name"
+  PROJECTS[$name]="$1"; REPOS+=("$name")
+}
+
 if [ "${#ARGS[@]}" -eq 0 ]; then
   case "$PWD/" in
     "$WORKSPACE"/*/*) cur="${PWD#"$WORKSPACE"/}"; cur="${cur%%/*}"; check_repo "$cur"; REPOS=("$cur") ;;
+    "$DEV_ROOT"/*) ;;
+    *) # Inside a project: the closest folder with a composer.json
+      cur="$PWD"
+      while [ "$cur" != "/" ] && [ ! -f "$cur/composer.json" ]; do cur="$(dirname "$cur")"; done
+      [ "$cur" = "/" ] || add_project "$cur" ;;
   esac
+else
+  NAMES=()
+  for arg in "${ARGS[@]}"; do
+    case "$arg" in
+      */*|.|..)
+        [ -d "$arg" ] || die "folder not found: $arg"
+        path="$(cd "$arg" && pwd)"
+        case "$path/" in
+          "$WORKSPACE"/*/*) cur="${path#"$WORKSPACE"/}"; NAMES+=("${cur%%/*}") ;;
+          *) add_project "$path" ;;
+        esac ;;
+      *) NAMES+=("$arg") ;;
+    esac
+  done
+  ARGS=("${NAMES[@]+"${NAMES[@]}"}")
 fi
-if [ "${#REPOS[@]}" -eq 0 ]; then
+if [ "${#REPOS[@]}" -eq 0 ] || [ "${#ARGS[@]}" -gt 0 ]; then
   validate_selection "${ARGS[@]:-}"
   while IFS= read -r r; do REPOS+=("$r"); done < <(select_repos "${ARGS[@]:-}")
 fi
@@ -63,6 +95,7 @@ fi
 MOUNTS=(-v "$DEV_ROOT:$DEV_ROOT")
 case "$WORKSPACE/" in "$DEV_ROOT"/*) ;; *) MOUNTS+=(-v "$WORKSPACE:$WORKSPACE") ;; esac
 case "$CACHE/" in "$DEV_ROOT"/*) ;; *) MOUNTS+=(-v "$CACHE:$CACHE") ;; esac
+for path in "${PROJECTS[@]+"${PROJECTS[@]}"}"; do MOUNTS+=(-v "$path:$path"); done
 
 # docker_in <image> <workdir> <entrypoint> [args...]
 docker_in() {
@@ -96,7 +129,18 @@ ci_input() { # <ci.yml> <name> <default>
 }
 
 # --- Copy of the repository ----------------------------------------------------
-# Working tree (tracked + new non-ignored files), or HEAD only with --committed
+# Files of the working tree: tracked + new non-ignored files. A project which is not a git repository yet is listed
+# through an empty repository of the cache, for its .gitignore to be followed (vendor/, var/, .env.local...)
+list_files() { # <src>
+  if git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$1" ls-files -z -co --exclude-standard
+  else
+    [ -d "$CACHE/check/no-git" ] || git init --quiet --bare "$CACHE/check/no-git" >&2
+    (cd "$1" && git --git-dir="$CACHE/check/no-git" --work-tree="$1" ls-files -z -o --exclude-standard)
+  fi
+}
+
+# Working tree, or HEAD only with --committed
 copy_repo() { # <src> <dest>
   local src="$1" dest="$2"
   if [ "$COMMITTED" -eq 1 ]; then
@@ -104,7 +148,7 @@ copy_repo() { # <src> <dest>
     git clone --quiet --no-hardlinks "$src" "$dest"
   else
     mkdir -p "$dest"
-    git -C "$src" ls-files -z -co --exclude-standard \
+    list_files "$src" \
       | while IFS= read -r -d '' f; do if [ -e "$src/$f" ]; then printf '%s\0' "$f"; fi; done \
       | (cd "$src" && tar --null -T - -cf -) | tar -xf - -C "$dest"
   fi
@@ -180,9 +224,58 @@ run_step() {
 }
 skip_step() { warn "$2 — skipped ($3)"; record "$1" "$2" skip; }
 
+# Checks of a project given by its path: the versions of its composer.lock, as they are deployed
+check_project() { # <name> <dir>
+  local name="$1" dir="$2" work="$CACHE/check/projects/$1" php
+  LOG_DIR="$CACHE/check/logs/$name"
+  if [ "$COMMITTED" -eq 1 ] && ! git -C "$dir" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
+    fail "--committed: no commit in $dir"; record "$name" "commit" ko; return 0
+  fi
+  if [ "$COMMITTED" -eq 0 ] && [ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]; then
+    warn "uncommitted changes are checked too (--committed to check HEAD only)"
+  fi
+  rm -rf "$work" "$LOG_DIR"
+  mkdir -p "$LOG_DIR" "$(dirname "$work")"
+  copy_repo "$dir" "$work"
+  php="$(ci_input "$dir/.github/workflows/ci.yml" quality-php-version 8.4)"
+  info "  PHP $php, dependencies of composer.lock"
+
+  if ! ensure_image "$php"; then
+    fail "Docker image $(php_image "$php") not found (AUSTRAL_PHP_IMAGE_TPL)"; record "$name" "image PHP $php" ko; return 0
+  fi
+  if [ ! -f "$work/composer.lock" ]; then
+    fail "composer.lock missing (or ignored by git)"; record "$name" "composer.lock" ko; return 0
+  fi
+  run_step "$name" "composer validate" composer_in "$work" validate --no-check-publish --no-check-all || true
+  # The PHP image, which has the extensions of the project. Without the scripts: the tests build their own cache
+  run_step "$name" "composer install (PHP $php, composer.lock)" \
+    docker_in "$(php_image "$php")" "$work" composer install --no-interaction --no-progress --prefer-dist --no-scripts \
+    || return 0
+
+  if [ ! -f "$work/vendor/bin/php-cs-fixer" ]; then skip_step "$name" "PHP-CS-Fixer" "not installed"
+  elif [ "$FIX" -eq 1 ]; then
+    # Applied to the real files, with the tools of the copy
+    run_step "$name" "PHP-CS-Fixer fix (your files)" \
+      php_in "$php" "$dir" "$work/vendor/bin/php-cs-fixer" fix --diff --using-cache=no || true
+    copy_repo "$dir" "$work"   # following steps on the fixed files (vendor/ is kept)
+  else
+    run_step "$name" "PHP-CS-Fixer (dry run)" \
+      php_in "$php" "$work" vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no || true
+  fi
+
+  if [ ! -f "$work/vendor/bin/phpstan" ]; then skip_step "$name" "PHPStan" "not installed"
+  else run_step "$name" "PHPStan" php_in "$php" "$work" vendor/bin/phpstan analyse --no-progress --memory-limit=1G || true; fi
+
+  if [ ! -f "$work/vendor/bin/phpunit" ]; then skip_step "$name" "PHPUnit" "not installed"
+  else run_step "$name" "PHPUnit" php_in "$php" "$work" -d memory_limit=-1 vendor/bin/phpunit || true; fi
+
+  run_step "$name" "composer audit" composer_in "$work" audit --locked --no-dev --abandoned=report || true
+}
+
 for repo in "${REPOS[@]}"; do
-  dir="$(repo_dir "$repo")"
   title "$repo"
+  if [ -n "${PROJECTS[$repo]:-}" ]; then check_project "$repo" "${PROJECTS[$repo]}"; continue; fi
+  dir="$(repo_dir "$repo")"
   if [ ! -d "$dir/.git" ]; then fail "not cloned in $dir (run bin/clone)"; record "$repo" clone ko; continue; fi
   if [ ! -f "$dir/composer.json" ]; then skip_step "$repo" "all" "no composer.json"; continue; fi
 
@@ -327,5 +420,5 @@ if [ "$ERRORS" -gt 0 ]; then
   info ""; info "Logs: $CACHE/check/logs/<repository>/"
   exit 1
 fi
-[ "$MATRIX" -eq 1 ] || info "  (PHPUnit on PHP $QPHP only: --matrix for all the CI versions)"
+[ "$MATRIX" -eq 1 ] || [ "${#PROJECTS[@]}" -eq "${#REPOS[@]}" ] || info "  (PHPUnit on PHP $QPHP only: --matrix for all the CI versions)"
 ok "Ready to push."

@@ -45,6 +45,15 @@ bin/check                      # from dev/: every repository, in the bundles.txt
 
 For the `project` repository (skeleton), `bin/check` follows its `ci.yml`: `composer validate`, then `composer create-project` from the copy (Symfony Flex and the Austral recipes) and its `tests/` run in the created project. The `npm` build and the Docker images are only built by its CI.
 
+A project (a site made with Austral) is not in `bundles.txt`: give its path, or run the script from inside its folder.
+
+```bash
+bin/check ../demo.austral.dev          # composer validate, install, PHP-CS-Fixer, PHPStan, PHPUnit, composer audit
+bin/check --fix ../demo.austral.dev    # applies PHP-CS-Fixer to your files first
+```
+
+The versions of its `composer.lock` are installed, as they are deployed. The project may not be a git repository yet: its `.gitignore` is followed. `--matrix`, the README and `composer-require-checker` are for the bundles only.
+
 The checks run on a clean copy in `../.cache/check/`, next to `dev/` (`AUSTRAL_CHECK_CACHE` to change it; your `vendor/` is not touched), with the PHP versions and the options read from the repository's `.github/workflows/ci.yml`. Images: `australproject/php:<version>` (`AUSTRAL_PHP_IMAGE_TPL`) and `composer:2`. The logs of the failing steps are in `../.cache/check/logs/`.
 
 ## Releasing a version
