@@ -45,10 +45,10 @@ bin/check                      # from dev/: every repository, in the bundles.txt
 
 For the `project` repository (skeleton), `bin/check` follows its `ci.yml`: `composer validate`, then `composer create-project` from the copy (Symfony Flex and the Austral recipes) and its `tests/` run in the created project. The `npm` build and the Docker images are only built by its CI.
 
-A project (a site made with Austral) is not in `bundles.txt`: give its path, or run the script from inside its folder.
+A project (a site made with Austral) is not in `bundles.txt`: give its path, or run the script from inside its folder. The websites of Austral are checked this way: `austral.dev` (with `doc.austral.dev`), `demo.austral.dev` and `design.austral.dev`.
 
 ```bash
-bin/check ../demo.austral.dev          # composer validate, install, PHP-CS-Fixer, PHPStan, PHPUnit, composer audit
+bin/check ../austral.dev               # composer validate, install, PHP-CS-Fixer, PHPStan, PHPUnit, composer audit
 bin/check --fix ../demo.austral.dev    # applies PHP-CS-Fixer to your files first
 ```
 
